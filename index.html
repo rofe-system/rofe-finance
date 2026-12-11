@@ -967,6 +967,17 @@ tr.pisca-novo td{animation:novo-flash 2.8s ease-out both!important}
 .modal-import textarea{width:100%;border:1.5px solid var(--cinza-borda);border-radius:12px;padding:10px 12px;font:inherit;font-size:14px;background:var(--branco);color:inherit;resize:vertical}
 .im-resumo{margin:12px 0 8px;font-size:14px}
 .im-tab{max-height:40vh;overflow:auto}
+
+.g-perigo{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;margin-top:24px;border:1.5px dashed rgba(211,47,47,.45);background:transparent}
+.g-perigo h2{margin:0;font-size:16px;display:flex;align-items:center;gap:8px;color:var(--vermelho)}
+.g-perigo h2 .ico{width:18px;height:18px}
+.modal-zerar{max-width:560px}
+.zerar-lista{display:flex;flex-direction:column;gap:6px}
+.zerar-item{display:flex;align-items:center;gap:10px;padding:9px 12px;border:1px solid var(--cinza-borda);border-radius:12px;font-size:14px;cursor:pointer;margin-top:6px}
+.zerar-item span{flex:1}
+.zerar-item b{min-width:28px;text-align:right;font-variant-numeric:tabular-nums}
+.zerar-item.zerar-real{border-color:#E0A800;background:#FFF8E6}
+[data-tema="escuro"] .zerar-item.zerar-real{background:#2A2614}
 </style>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
@@ -3794,13 +3805,80 @@ TELAS_ADMIN.gestor = function(c){
       <div class="filtros" style="margin:0"><label class="mini" for="g-mes" style="align-self:center">Mês de referência</label>
         <select id="g-mes">${meses.map(m => `<option value="${m}" ${m === mesGestor ? 'selected' : ''}>${nomeMes(m)}</option>`).join('')}</select></div></div>
     <div class="g-abas" role="tablist">${ABAS_GESTOR.map(([k, r, ic]) => `<button type="button" role="tab" data-aba-g="${k}" class="${k === abaGestor ? 'ativo' : ''}">${icon(ic)}<span>${r}</span>${contAbas[k] ? `<b class="g-cont">${contAbas[k]}</b>` : ''}</button>`).join('')}</div>
-    <div id="g-corpo"></div>`;
+    <div id="g-corpo"></div>
+    <div class="painel-bloco g-perigo"><div><h2>${icon('trash')} Zerar dados de teste</h2><p class="mini" style="margin:4px 0 0">Apaga viagens, registros, orçamentos, usuários e motoristas usados em teste. O seu login de administrador fica.</p></div>
+      <button type="button" class="btn btn-pequeno btn-vermelho" id="g-zerar">Zerar dados…</button></div>`;
+  c.querySelector('#g-zerar').addEventListener('click', abrirZerarDados);
   c.querySelectorAll('[data-aba-g]').forEach(b => b.addEventListener('click', () => { abaGestor = b.dataset.abaG; irPara('gestor'); }));
   c.querySelector('#g-mes').addEventListener('change', e => { mesGestor = e.target.value; irPara('gestor'); });
   const corpo = c.querySelector('#g-corpo');
   ({ pendencias: () => abaPendencias(corpo, pend), dinheiro: () => abaDinheiro(corpo), custos: () => abaCustos(corpo), vistoria: () => abaVistoria(corpo, vist),
      movimentos: () => abaMovimentos(corpo), ranking: () => abaRanking(corpo), fechamento: () => abaFechamento(corpo) }[abaGestor] || (() => abaPendencias(corpo, pend)))();
 };
+/* ===== Zerar dados de teste (só o dono) ===== */
+async function abrirZerarDados(){
+  if(!ehDono()) return;
+  if(!navigator.onLine){ mostrarMensagem('Conecte-se à internet para zerar os dados.', true); return; }
+  const ov = document.createElement('div');
+  ov.className = 'overlay';
+  ov.innerHTML = `<div class="modal modal-zerar"><div class="modal-topo"><h2 style="margin:0;font-size:20px">Zerar dados de teste</h2><button type="button" class="btn btn-pequeno btn-contorno" data-fechar>Fechar</button></div>
+    <p class="mini" style="margin:8px 0 12px">Contando o que existe no banco…</p></div>`;
+  ov.addEventListener('click', e => { if(e.target === ov || e.target.hasAttribute('data-fechar')) ov.remove(); });
+  document.body.appendChild(ov);
+  const COLS = ['viagens', 'despesas', 'fotos', 'solicitacoes', 'eventos', 'notificacoes', 'avisos', 'auditoria', 'usuarios'];
+  let dados = {};
+  try { for(const col of COLS) dados[col] = await RofeDB.listar(col); }
+  catch(err){ console.error(err); ov.querySelector('.mini').textContent = 'Não foi possível ler o banco: ' + window.RofeAuth.traduzirErro(err, 'erro'); return; }
+  const meuUid = usuarioAtual.uid;
+  const us = dados.usuarios.filter(u => u._id !== meuUid);
+  const grupos = [
+    { k: 'viagens', rot: 'Viagens', itens: dados.viagens.map(d => ['viagens', d._id]), on: true },
+    { k: 'despesas', rot: 'Registros de despesa e comprovantes (fotos e PDFs)', itens: dados.despesas.map(d => ['despesas', d._id]).concat(dados.fotos.map(d => ['fotos', d._id])), on: true },
+    { k: 'orc', rot: 'Orçamentos (pedidos dos motoristas)', itens: dados.solicitacoes.map(d => ['solicitacoes', d._id]), on: true },
+    { k: 'ev', rot: 'Status, localizações e ocorrências das viagens', itens: dados.eventos.map(d => ['eventos', d._id]), on: true },
+    { k: 'av', rot: 'Avisos e notificações', itens: dados.notificacoes.map(d => ['notificacoes', d._id]).concat(dados.avisos.map(d => ['avisos', d._id])), on: true },
+    { k: 'aud', rot: 'Auditoria (histórico de ações)', itens: dados.auditoria.map(d => ['auditoria', d._id]), on: true },
+    { k: 'mot', rot: 'Motoristas de teste (com acesso, pendentes, recusados ou excluídos)', itens: us.filter(u => u.perfil === 'motorista' && !(u.semLogin && u.origem === 'importacao' && u.cadastroStatus === 'precadastro')).map(u => ['usuarios', u._id, u]), on: true },
+    { k: 'imp', rot: 'Lista importada de motoristas (sem acesso ainda) — são dados reais, marque só se for importar de novo', itens: us.filter(u => u.perfil === 'motorista' && u.semLogin && u.origem === 'importacao' && u.cadastroStatus === 'precadastro').map(u => ['usuarios', u._id, u]), on: false },
+    { k: 'eq', rot: 'Operadores e outros administradores', itens: us.filter(u => u.perfil !== 'motorista').map(u => ['usuarios', u._id, u]), on: true },
+  ];
+  const caixa = ov.querySelector('.modal-zerar');
+  caixa.innerHTML = `<div class="modal-topo"><h2 style="margin:0;font-size:20px">Zerar dados de teste</h2><button type="button" class="btn btn-pequeno btn-contorno" data-fechar>Fechar</button></div>
+    <p class="mini" style="margin:8px 0 12px">Marque o que apagar. <strong>Não dá para desfazer.</strong> O seu login (${esc(usuarioAtual.nome)}) e as configurações ficam.</p>
+    <div class="zerar-lista">${grupos.map(g => `<label class="zerar-item ${g.k === 'imp' ? 'zerar-real' : ''}"><input type="checkbox" data-g="${g.k}" ${g.on && g.itens.length ? 'checked' : ''} ${g.itens.length ? '' : 'disabled'}><span>${esc(g.rot)}</span><b>${g.itens.length}</b></label>`).join('')}</div>
+    <label class="zerar-item"><input type="checkbox" id="z-num" checked><span>Recomeçar a numeração das viagens e registros do #1</span></label>
+    <div class="campo" style="margin-top:12px"><label for="z-conf">Para confirmar, digite <strong>ZERAR</strong></label><input id="z-conf" autocomplete="off" placeholder="ZERAR"></div>
+    <div class="erro oculto" id="z-erro"></div>
+    <div class="rodape-editor"><button type="button" class="btn btn-vermelho btn-pequeno" id="z-ok" disabled>Apagar definitivamente</button></div>`;
+  const btn = caixa.querySelector('#z-ok');
+  const marcados = () => grupos.filter(g => caixa.querySelector(`[data-g="${g.k}"]`).checked);
+  const atualizar = () => {
+    const n = marcados().reduce((t, g) => t + g.itens.length, 0);
+    btn.disabled = caixa.querySelector('#z-conf').value.trim().toUpperCase() !== 'ZERAR' || (!n && !caixa.querySelector('#z-num').checked);
+    btn.textContent = n ? `Apagar ${n} item(ns) definitivamente` : 'Apagar definitivamente';
+  };
+  caixa.addEventListener('input', atualizar); caixa.addEventListener('change', atualizar); atualizar();
+  btn.addEventListener('click', async () => {
+    const gs = marcados();
+    const ops = gs.flatMap(g => g.itens.map(([col, id]) => ({ tipo: 'del', col, id })));
+    if(caixa.querySelector('#z-num').checked) ops.push({ tipo: 'del', col: 'contadores', id: 'viagens' }, { tipo: 'del', col: 'contadores', id: 'despesas' });
+    btn.disabled = true; caixa.querySelectorAll('input').forEach(i => i.disabled = true);
+    try {
+      for(let i = 0; i < ops.length; i += 400){ btn.textContent = `Apagando… ${Math.min(i + 400, ops.length)} de ${ops.length}`; await RofeDB.lote(ops.slice(i, i + 400)); }
+      /* motoristas apagados: o mesmo CPF pode fazer o Primeiro acesso de novo */
+      const cpfs = [...new Set(gs.filter(g => g.k === 'mot' || g.k === 'imp').flatMap(g => g.itens.map(x => cpfDig(x[2] && x[2].cpf))).filter(cpfValido))];
+      for(const c of cpfs){ try { await window.RofeAuth.liberarNovoAcesso(c); } catch(e){} }
+      auditar('Zerou dados de teste', gs.map(g => g.rot.split(' (')[0].split(' —')[0] + ': ' + g.itens.length).join(' · '));
+      ov.remove();
+      mostrarMensagem('Dados de teste apagados. Recarregando…');
+      setTimeout(() => location.reload(), 1200);
+    } catch(err){
+      console.error(err);
+      const e = caixa.querySelector('#z-erro'); e.textContent = 'Parou no meio: ' + window.RofeAuth.traduzirErro(err, 'erro ao apagar') + '. Confira se publicou as regras novas do Firestore e tente de novo.'; e.classList.remove('oculto');
+      btn.disabled = false; caixa.querySelectorAll('input').forEach(i => i.disabled = false);
+    }
+  });
+}
 function abaPendencias(el, pend){
   const n = nv => pend.filter(p => p.nivel === nv).reduce((s, p) => s + p.lista.length, 0);
   el.innerHTML = `
@@ -5713,6 +5791,13 @@ function iniciarSincronizacao(){
   if(adm){
     ouvir('usuarios', ehAdmin() ? { col: 'usuarios', where: [['perfil', 'in', ['motorista', 'operador']]] } : { col: 'usuarios', where: [['perfil', '==', 'motorista']] }, (docs, mud, prim) => {
       mesclarMotoristas(docs.map(d => ({ uid: d._id, ...d })));
+      /* documento apagado no banco (ex.: dados de teste zerados): sai da lista também */
+      const perfisOuvidos = ehAdmin() ? ['motorista', 'operador'] : ['motorista'];
+      const vivos = new Set(); docs.forEach(d => { if(!d.excluido){ vivos.add(d._id); if(d.idApp) vivos.add(d.idApp); } });
+      for(let i = USUARIOS.length - 1; i >= 0; i--){
+        const x = USUARIOS[i];
+        if(x !== usuarioAtual && perfisOuvidos.includes(x.perfil) && x.uid && !vivos.has(x.uid) && !vivos.has(x.id)) USUARIOS.splice(i, 1);
+      }
       if(ehAdmin()) mud.filter(c => c.tipo === 'added' && !c.local && c.dados.cadastroStatus === 'pendente' && !prim)
         .forEach(c => mostrarMensagem('Novo cadastro de motorista: ' + c.dados.nome + '. Aprove em Cadastros → Motoristas.'));
       atualizarMenuAvisos();
@@ -6644,10 +6729,13 @@ window.RofeDB = {
     const b = writeBatch(db);
     ops.forEach(o => {
       if(o.tipo === 'upd') b.update(ref(o.col, o.id), o.dados);
+      else if(o.tipo === 'del') b.delete(ref(o.col, o.id));
       else b.set(ref(o.col, o.id), o.dados, o.merge ? { merge: true } : {});
     });
     return acompanhar(b.commit());
   },
+  /* todos os documentos de uma coleção, direto do servidor (usado só para zerar dados de teste) */
+  listar: async col => (await getDocs(collection(db, col))).docs.map(d => ({ _id: d.id, ...d.data() })),
   /* número sequencial (#1, #2…) — precisa de conexão com o servidor */
   proximoNumero: (nome, ms = 10000) => Promise.race([
     runTransaction(db, async t => {
