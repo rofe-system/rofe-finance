@@ -1003,6 +1003,43 @@ tr.pisca-novo td{animation:novo-flash 2.8s ease-out both!important}
 [data-tema="escuro"] .carga-bloco{background:#14233B}
 #lm-primeiro{display:flex;align-items:center;justify-content:center;gap:8px;font-size:13px;letter-spacing:.02em;white-space:nowrap;padding-left:10px;padding-right:10px}
 #lm-primeiro .ico{width:16px;height:16px;flex:none}
+
+.m-cards{grid-template-columns:repeat(5,minmax(0,1fr))}
+.m-card{text-align:left;cursor:pointer;font:inherit;border:0}
+.m-card.sel{outline:3px solid var(--azul);outline-offset:2px}
+.link-ficha{background:none;border:0;padding:0;font:700 14.5px 'Inter',sans-serif;color:var(--azul-700);cursor:pointer;text-align:left;text-decoration:underline;text-decoration-color:rgba(21,101,192,.3);text-underline-offset:3px}
+.link-ficha:hover{text-decoration-color:var(--azul)}
+.modal-ficha{max-width:980px;width:100%}
+.ficha-topo{display:flex;gap:14px;align-items:center}
+.ficha-av{width:56px;height:56px;font-size:20px;flex:none}
+.ficha-abas{display:flex;gap:4px;flex-wrap:wrap;margin:16px 0 14px;border-bottom:1px solid var(--cinza-borda)}
+.ficha-abas button{border:0;background:none;padding:10px 12px;font:600 14px 'Inter',sans-serif;color:var(--texto-suave);cursor:pointer;border-bottom:3px solid transparent;margin-bottom:-1px}
+.ficha-abas button.ativo{color:var(--azul-700);border-bottom-color:var(--azul)}
+.ficha-corpo{min-height:200px;max-height:58vh;overflow:auto}
+.ficha-kpis{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.ficha-kpi{border:1px solid var(--cinza-borda);border-radius:12px;padding:10px 12px;display:flex;flex-direction:column;gap:4px}
+.ficha-kpi span{font-size:12.5px;color:var(--texto-suave)}
+.ficha-kpi strong{font-size:17px;font-variant-numeric:tabular-nums}
+.ficha-kpi small{font-size:12px;font-weight:500;color:var(--texto-suave)}
+.ficha-kpi.k-verde{border-color:rgba(30,123,58,.35)}.ficha-kpi.k-verde strong{color:var(--verde)}
+.ficha-kpi.k-amarelo{border-color:#E0A800;background:#FFF8E6}
+.ficha-kpi.k-verm{border-color:rgba(211,47,47,.35)}.ficha-kpi.k-verm strong{color:var(--vermelho)}
+.ficha-h3{font-size:15px;margin:18px 0 8px}
+.ficha-cats{display:flex;flex-direction:column;gap:8px}
+.ficha-cat{display:grid;grid-template-columns:150px 1fr 110px;gap:10px;align-items:center;font-size:13.5px}
+.ficha-cat strong{text-align:right;font-variant-numeric:tabular-nums}
+.ficha-barra{height:10px;background:var(--cinza);border-radius:99px;overflow:hidden}
+.ficha-barra i{display:block;height:100%;background:var(--azul);border-radius:99px}
+.ficha-reg{cursor:pointer}.ficha-reg:hover td{background:var(--azul-claro)}
+.ficha-dados{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 18px}
+.ficha-dados>div{display:flex;flex-direction:column;gap:2px;padding:8px 0;border-bottom:1px dashed var(--cinza-borda)}
+.ficha-dados span{font-size:12.5px;color:var(--texto-suave)}
+.ficha-dados strong{font-size:14.5px;word-break:break-word}
+.ficha-acoes{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end;margin-top:14px;padding-top:12px;border-top:1px solid var(--cinza-borda)}
+.ficha-acoes .btn,.ficha-acoes .btn .ico{display:inline-flex;align-items:center;gap:5px}.ficha-acoes .btn .ico{width:14px;height:14px}
+[data-tema="escuro"] .ficha-kpi.k-amarelo{background:#2A2614}
+@media (max-width:900px){.m-cards{grid-template-columns:repeat(2,minmax(0,1fr))}.ficha-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:560px){.ficha-kpis,.ficha-dados{grid-template-columns:1fr}.ficha-cat{grid-template-columns:100px 1fr 90px}}
 </style>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
@@ -1460,6 +1497,8 @@ function cpfValido(c){
   }
   return true;
 }
+/* 11 números (sem conferir os dígitos verificadores): o administrador pode cadastrar CPFs de teste ou fora do padrão */
+const cpf11 = c => /^\d{11}$/.test(cpfDig(c)) && !/^(\d)\1{10}$/.test(cpfDig(c));
 const fmtCpf = c => { const d = cpfDig(c); return d.length === 11 ? `${d.slice(0, 3)}.${d.slice(3, 6)}.${d.slice(6, 9)}-${d.slice(9)}` : (c || ''); };
 function mascaraCpf(inp){
   inp.addEventListener('input', () => {
@@ -1518,7 +1557,7 @@ function renderLoginMotorista(aba){
     const btn = $('#form-lm button[type="submit"]');
     if(entrar){
       const cpf = $('#lm-cpf').value, senha = $('#lm-senha').value;
-      if(!cpfValido(cpf)) return erro('CPF inválido. Confira os 11 números.');
+      if(!cpf11(cpf)) return erro('Digite o CPF com 11 números.');
       if(!senha) return erro('Digite a sua senha.');
       btn.disabled = true; btn.textContent = 'ENTRANDO…';
       try { await window.RofeAuth.entrarMotorista(cpf, senha); }
@@ -1526,7 +1565,7 @@ function renderLoginMotorista(aba){
       return;
     }
     const cpf = $('#lc-cpf').value, tel = $('#lc-tel').value, senha = $('#lc-senha').value;
-    if(!cpfValido(cpf)) return erro('CPF inválido. Confira os 11 números.');
+    if(!cpf11(cpf)) return erro('Digite o CPF com 11 números.');
     if(!telOk(tel)) return erro('Digite o telefone com DDD. É obrigatório.');
     if(senha.length < 6) return erro('A senha precisa ter pelo menos 6 caracteres.');
     if(/^(.)\1+$/.test(senha) || ['123456', '654321', '1234567', '12345678', '123456789', 'senha123'].includes(senha.toLowerCase())) return erro('Senha fácil demais. Escolha outra.');
@@ -1692,7 +1731,7 @@ function mesclarMotoristas(docs){
     u.nome = d.nome || u.nome;
     u.ativo = d.ativo !== false;
     u.semLogin = d.semLogin === true; u.loginCpf = d.loginCpf === true;   /* o documento atual diz se já existe acesso */
-    ['telefone','email','foto','tema','cadastroFeito','cargo','setor','empresa','categoria','baseCidade','emergenciaNome','emergenciaTelefone','loginTelefone','cpf','loginCpf','semLogin','login','cadastroStatus','origem','criadoEm'].forEach(k => { if(d[k] !== undefined && d[k] !== '') u[k] = d[k]; });
+    ['telefone','email','foto','tema','cadastroFeito','cargo','setor','empresa','categoria','baseCidade','emergenciaNome','emergenciaTelefone','loginTelefone','cpf','loginCpf','semLogin','login','cadastroStatus','origem','criadoEm','ultimoAcesso','ultimoAparelho','senhaAlteradaEm','aprovadoPor','aprovadoEm','criadoPor'].forEach(k => { if(d[k] !== undefined && d[k] !== '') u[k] = d[k]; });
   });
 }
 window.rofeAbrirSessao = async function(uid, email, perfilDoc){
@@ -1716,7 +1755,7 @@ window.rofeAbrirSessao = async function(uid, email, perfilDoc){
   if(perfilDoc.nome) u.nome = perfilDoc.nome;   /* nome do cadastro no Firestore vale mais que o padrão do código */
   if(perfilDoc.perfil) u.perfil = perfilDoc.perfil;
   /* campos de perfil salvos no Firestore */
-  ['telefone','email','foto','tema','cadastroFeito','cargo','setor','empresa','categoria','baseCidade','emergenciaNome','emergenciaTelefone','loginTelefone','cpf','loginCpf','semLogin','login','cadastroStatus','origem','criadoEm'].forEach(k => { if(perfilDoc[k] !== undefined && perfilDoc[k] !== '') u[k] = perfilDoc[k]; });
+  ['telefone','email','foto','tema','cadastroFeito','cargo','setor','empresa','categoria','baseCidade','emergenciaNome','emergenciaTelefone','loginTelefone','cpf','loginCpf','semLogin','login','cadastroStatus','origem','criadoEm','ultimoAcesso','ultimoAparelho','senhaAlteradaEm','aprovadoPor','aprovadoEm','criadoPor'].forEach(k => { if(perfilDoc[k] !== undefined && perfilDoc[k] !== '') u[k] = perfilDoc[k]; });
   usuarioAtual = u;
   iniciarSincronizacao();
   entrar();
@@ -2293,14 +2332,23 @@ const TELAS_ADMIN = {
     c.innerHTML = `
       <div class="cabecalho-pagina"><div><h1>Motoristas</h1><p>Usuários com acesso à área do motorista · <strong style="color:#1E7B3A">${USUARIOS.filter(u => u.perfil==='motorista' && u.ativo && viagemDoMotorista(u.id)).length} em rota</strong></p></div>
         ${ehAdmin() ? `<div class="linha-acoes"><button type="button" class="btn btn-primario btn-pequeno" id="m-novo">+ Adicionar motorista</button></div>` : ''}</div>
+      ${ehAdmin() ? '<div class="cards m-cards" id="m-cards"></div>' : ''}
       <div class="legenda"><span class="bolinha verde"></span> Em rota <span class="bolinha" style="margin-left:14px"></span> Disponível</div>
-      <div class="filtros"><input id="m-busca" type="search" placeholder="Buscar motorista pelo nome ou CPF..." style="flex:1;min-width:220px"></div>
+      <div class="filtros"><input id="m-busca" type="search" placeholder="Buscar motorista pelo nome ou CPF..." style="flex:1;min-width:220px">
+        ${ehAdmin() ? `<button type="button" class="btn btn-contorno btn-pequeno" id="m-csv">${icon('download')}<span>Exportar planilha</span></button>` : ''}</div>
       <div id="m-tabela"></div>`;
     const norm = t => String(t).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
     const desenhar = () => {
       const q = norm(document.getElementById('m-busca').value.trim());
       const qd = q.replace(/\D/g, '');
-      const lista = USUARIOS.filter(u => u.perfil === 'motorista' && (!q || norm(u.nome).includes(q) || (qd.length >= 3 && cpfDig(u.cpf).includes(qd)))).sort((a, b) => a.nome.localeCompare(b.nome));
+      const todos = USUARIOS.filter(u => u.perfil === 'motorista');
+      const FILTROS = { todos: () => true, rota: u => u.ativo && viagemDoMotorista(u.id), acesso: u => u.ativo && !u.semLogin, semacesso: u => u.ativo && u.semLogin, inativos: u => !u.ativo };
+      if(ehAdmin()){
+        const cnt = k => todos.filter(FILTROS[k]).length;
+        const card = (k, rot, cls) => `<button type="button" class="card ${cls} m-card ${filtroMot === k ? 'sel' : ''}" data-filtro-mot="${k}"><div class="rotulo">${rot}</div><div class="valor">${cnt(k)}</div></button>`;
+        document.getElementById('m-cards').innerHTML = card('todos', 'Motoristas', 'azul') + card('rota', 'Em rota agora', 'verde') + card('acesso', 'Já criaram senha', 'azul') + card('semacesso', 'Ainda sem senha', 'amarelo') + card('inativos', 'Desativados', 'vermelho');
+      }
+      const lista = todos.filter(FILTROS[ehAdmin() ? filtroMot : 'todos']).filter(u => !q || norm(u.nome).includes(q) || (qd.length >= 3 && cpfDig(u.cpf).includes(qd))).sort((a, b) => a.nome.localeCompare(b.nome));
       document.getElementById('m-tabela').innerHTML = (ehAdmin() ? blocoCadastrosPendentes() : '') + (lista.length ? `<div class="tabela-wrap"><table>
         <thead><tr><th>NOME</th><th>LOGIN</th><th>SITUAÇÃO</th><th>ÚLTIMO STATUS</th><th>CPF</th><th>CONTATO</th>${ehAdmin() ? '<th>AÇÕES</th>' : ''}</tr></thead>
         <tbody>${lista.map(u => {
@@ -2309,7 +2357,7 @@ const TELAS_ADMIN = {
             : v ? tagEmRota('Em rota') + `<div class="mini" style="margin-top:6px">Viagem #${v.id} · ${esc(v.origem)} → ${esc(v.destino)} · ${esc(v.placa)}</div>`
             : '<span class="tag disponivel">Disponível</span>';
           return `<tr class="${v ? 'linha-em-viagem' : ''}">
-          <td><strong>${esc(u.nome)}</strong>${u.baseCidade ? '<div class="mini">' + esc(u.baseCidade) + '</div>' : ''}</td><td class="mini">${esc(loginExibicao(u))}</td>
+          <td>${ehAdmin() ? `<button type="button" class="link-ficha" data-ficha="${esc(u.id)}" title="Abrir a ficha completa">${esc(u.nome)}</button>` : `<strong>${esc(u.nome)}</strong>`}${u.baseCidade ? '<div class="mini">' + esc(u.baseCidade) + '</div>' : ''}</td><td class="mini">${esc(loginExibicao(u))}${u.ultimoAcesso ? '<div>Último acesso: ' + tempoDesde(u.ultimoAcesso) + '</div>' : ''}</td>
           <td>${situacao}${u.ativo ? textoReservas('motoristaId', u.id) : ''}</td>
           <td>${v ? chipStatusViagem(v, true) : '<span class="mini">—</span>'}</td>
           <td class="mini" style="white-space:nowrap">${u.cpf ? esc(fmtCpf(u.cpf)) : '—'}</td>
@@ -2323,8 +2371,11 @@ const TELAS_ADMIN = {
     };
     document.getElementById('m-busca').addEventListener('input', desenhar);
     document.getElementById('m-novo')?.addEventListener('click', () => abrirFormMotorista(null));
+    document.getElementById('m-cards')?.addEventListener('click', e => { const b = e.target.closest('[data-filtro-mot]'); if(b){ filtroMot = filtroMot === b.dataset.filtroMot ? 'todos' : b.dataset.filtroMot; desenhar(); } });
+    document.getElementById('m-csv')?.addEventListener('click', exportarMotoristasCSV);
     if(ehDono()) blocoCargaMotoristas(c);
     document.getElementById('m-tabela').addEventListener('click', async e => {
+      const fi = e.target.closest('[data-ficha]'); if(fi){ abrirFichaMotorista(USUARIOS.find(x => x.id === fi.dataset.ficha)); return; }
       const ed = e.target.closest('[data-editar-mot]'); if(ed){ abrirFormMotorista(USUARIOS.find(x => x.id === ed.dataset.editarMot)); return; }
       const rv = e.target.closest('[data-revogar-mot]'); if(rv){ revogarAcessoMotorista(USUARIOS.find(x => x.id === rv.dataset.revogarMot)); return; }
       const ex = e.target.closest('[data-excluir-mot]'); if(ex){ excluirMotorista(USUARIOS.find(x => x.id === ex.dataset.excluirMot)); return; }
@@ -3883,7 +3934,7 @@ async function abrirZerarDados(){
     try {
       for(let i = 0; i < ops.length; i += 400){ btn.textContent = `Apagando… ${Math.min(i + 400, ops.length)} de ${ops.length}`; await RofeDB.lote(ops.slice(i, i + 400)); }
       /* motoristas apagados: o mesmo CPF pode fazer o Primeiro acesso de novo */
-      const cpfs = [...new Set(gs.filter(g => g.k === 'mot' || g.k === 'imp').flatMap(g => g.itens.map(x => cpfDig(x[2] && x[2].cpf))).filter(cpfValido))];
+      const cpfs = [...new Set(gs.filter(g => g.k === 'mot' || g.k === 'imp').flatMap(g => g.itens.map(x => cpfDig(x[2] && x[2].cpf))).filter(cpf11))];
       for(const c of cpfs){ try { await window.RofeAuth.liberarNovoAcesso(c); } catch(e){} }
       auditar('Zerou dados de teste', gs.map(g => g.rot.split(' (')[0].split(' —')[0] + ': ' + g.itens.length).join(' · '));
       ov.remove();
@@ -4585,6 +4636,114 @@ function atualizarAvatar(){
 }
 /* ADMIN: cadastrar motorista ou operador (cria o login no Firebase e o perfil no Firestore) */
 function abrirNovoMotorista(){ abrirFormMotorista(null); }
+let filtroMot = 'todos';
+/* números de um motorista: viagens, km, dinheiro, registros, ocorrências */
+function numerosMotorista(u){
+  const vs = viagens.filter(v => v.motoristaId === u.id);
+  const ds = despesas.filter(d => d.motoristaId === u.id);
+  const soma = (l, f) => l.reduce((t, x) => t + (f(x) || 0), 0);
+  const km = soma(vs, v => { const a = parseFloat(v.kmInicial), b = parseFloat(v.kmFinal); return a && b && b > a ? b - a : 0; });
+  const aprov = ds.filter(d => d.status === 'aprovado'), rej = ds.filter(d => d.status === 'rejeitado'), agu = ds.filter(d => d.status === 'aguardando');
+  const evs = (typeof eventos !== 'undefined' ? eventos : []).filter(e => e.motoristaId === u.id);
+  const sols = (typeof solicitacoes !== 'undefined' ? solicitacoes : []).filter(x => x.motoristaId === u.id);
+  const porCat = {}; aprov.forEach(d => { porCat[d.categoria] = (porCat[d.categoria] || 0) + d.valor; });
+  const finalizadas = vs.filter(v => v.status === 'finalizada');
+  const saldoAberto = soma(vs.filter(v => v.status !== 'cancelada'), v => saldoViagem(v).saldo);
+  return {
+    vs, ds, evs, sols, km, finalizadas, porCat, saldoAberto,
+    emAndamento: vs.filter(v => v.status === 'em andamento').length,
+    totAprov: soma(aprov, d => d.valor), totRej: soma(rej, d => d.valor), totAgu: soma(agu, d => d.valor),
+    nAprov: aprov.length, nRej: rej.length, nAgu: agu.length,
+    descontos: soma(ds, d => d.desconto),
+    adiant: soma(vs, v => parseFloat(v.adiantamento)),
+    semFoto: ds.filter(d => !(d.fotos > 0)).length,
+    ocorrencias: evs.filter(e => e.tipo === 'ocorrencia').length,
+    pctRej: ds.length ? Math.round(rej.length / ds.length * 100) : 0,
+    mediaViagem: finalizadas.length ? soma(aprov.filter(d => finalizadas.some(v => v.id === d.viagemId)), d => d.valor) / finalizadas.length : 0,
+    custoKm: km ? soma(aprov, d => d.valor) / km : 0
+  };
+}
+function abrirFichaMotorista(u){
+  if(!u || !ehAdmin()) return;
+  const n = numerosMotorista(u);
+  const v = viagemDoMotorista(u.id);
+  const data = t => t ? new Date(t).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '—';
+  const sit = !u.ativo ? ['Desativado', 'rejeitado'] : u.semLogin ? ['Ainda sem senha', 'aguardando'] : ['Com acesso', 'aprovado'];
+  const ST = { 'em andamento': 'Em andamento', agendada: 'Agendada', finalizada: 'Finalizada', cancelada: 'Cancelada' };
+  const ov = document.createElement('div');
+  ov.className = 'overlay';
+  ov.innerHTML = `<div class="modal modal-ficha">
+    <div class="modal-topo"><div class="ficha-topo"><div class="avatar-grande ficha-av">${u.foto ? `<img src="${u.foto}" alt="">` : iniciais(u.nome)}</div>
+      <div><h2 style="margin:0;font-size:21px">${esc(u.nome)}</h2><div class="mini">CPF ${esc(fmtCpf(u.cpf) || '—')} · <span class="tag ${sit[1]}">${sit[0]}</span> ${v ? tagEmRota('Em rota · viagem #' + v.id) : ''}</div></div></div>
+      <button type="button" class="btn btn-pequeno btn-contorno" data-fechar>Fechar</button></div>
+    <div class="ficha-abas" role="tablist">${[['resumo', 'Resumo'], ['viagens', 'Viagens (' + n.vs.length + ')'], ['registros', 'Registros (' + n.ds.length + ')'], ['orcamentos', 'Orçamentos (' + n.sols.length + ')'], ['cadastro', 'Cadastro e acesso']].map(([k, r], i) => `<button type="button" data-aba-f="${k}" class="${i ? '' : 'ativo'}">${r}</button>`).join('')}</div>
+    <div class="ficha-corpo" id="ficha-corpo"></div>
+    ${ehDono() ? `<div class="ficha-acoes"><button type="button" class="btn btn-pequeno btn-contorno" data-f-editar>${icon('edit')}<span>Editar</span></button>
+      ${!u.semLogin ? `<button type="button" class="btn btn-pequeno btn-contorno" data-f-revogar>${icon('lock')}<span>Excluir acesso</span></button>` : ''}
+      <button type="button" class="btn btn-pequeno btn-vermelho" data-f-excluir>${icon('trash')}<span>Excluir</span></button></div>` : ''}
+  </div>`;
+  const corpo = ov.querySelector('#ficha-corpo');
+  const linha = (r, val, cls) => `<div class="ficha-kpi ${cls || ''}"><span>${r}</span><strong>${val}</strong></div>`;
+  const ABAS = {
+    resumo: () => `
+      <div class="ficha-kpis">
+        ${linha('Viagens', n.vs.length + (n.emAndamento ? ' <small>(' + n.emAndamento + ' em andamento)</small>' : ''))}
+        ${linha('Km rodados', n.km ? n.km.toLocaleString('pt-BR') + ' km' : '—')}
+        ${linha('Adiantamentos recebidos', fmtBRL(n.adiant))}
+        ${linha('Despesas aprovadas', fmtBRL(n.totAprov) + ' <small>(' + n.nAprov + ')</small>', 'k-verde')}
+        ${linha('Aguardando análise', fmtBRL(n.totAgu) + ' <small>(' + n.nAgu + ')</small>', n.nAgu ? 'k-amarelo' : '')}
+        ${linha('Rejeitadas', fmtBRL(n.totRej) + ' <small>(' + n.nRej + ' · ' + n.pctRej + '%)</small>', n.nRej ? 'k-verm' : '')}
+        ${linha('Descontos', fmtBRL(n.descontos), n.descontos ? 'k-verm' : '')}
+        ${linha('Saldo das viagens', n.saldoAberto > 0 ? fmtBRL(n.saldoAberto) + ' a devolver' : n.saldoAberto < 0 ? fmtBRL(-n.saldoAberto) + ' a reembolsar' : 'zerado')}
+        ${linha('Média por viagem finalizada', n.finalizadas.length ? fmtBRL(n.mediaViagem) : '—')}
+        ${linha('Custo por km', n.custoKm ? fmtBRL(n.custoKm) + '/km' : '—')}
+        ${linha('Ocorrências na estrada', n.ocorrencias, n.ocorrencias ? 'k-amarelo' : '')}
+        ${linha('Registros sem comprovante', n.semFoto, n.semFoto ? 'k-amarelo' : '')}
+      </div>
+      <h3 class="ficha-h3">Gastos aprovados por categoria</h3>
+      ${Object.keys(n.porCat).length ? `<div class="ficha-cats">${Object.entries(n.porCat).sort((a, b) => b[1] - a[1]).map(([c, val]) => `<div class="ficha-cat"><span>${esc(c)}</span><div class="ficha-barra"><i style="width:${Math.max(4, Math.round(val / n.totAprov * 100))}%"></i></div><strong>${fmtBRL(val)}</strong></div>`).join('')}</div>` : '<p class="mini">Nenhuma despesa aprovada ainda.</p>'}`,
+    viagens: () => n.vs.length ? `<div class="tabela-wrap"><table><thead><tr><th>#</th><th>ROTA</th><th>PLACA</th><th>SAÍDA</th><th>STATUS</th><th>KM</th><th>APROVADO</th><th>SALDO</th></tr></thead><tbody>${n.vs.slice().sort((a, b) => b.id - a.id).map(x => {
+        const sv = saldoViagem(x), km = (parseFloat(x.kmFinal) || 0) - (parseFloat(x.kmInicial) || 0);
+        return `<tr><td>${linkViagem(x.id)}</td><td>${esc(x.origem)} → ${esc(x.destino)}</td><td>${esc(x.placa || '')}</td><td class="mini">${fmtData(x.saida)}</td><td>${ST[x.status] || esc(x.status)}</td><td class="mini">${km > 0 ? km.toLocaleString('pt-BR') : '—'}</td><td>${fmtBRL(sv.aprovado)}</td><td class="mini">${sv.saldo ? fmtBRL(Math.abs(sv.saldo)) + (sv.saldo > 0 ? ' a devolver' : ' a reembolsar') : '—'}</td></tr>`; }).join('')}</tbody></table></div>` : '<div class="card vazio">Nenhuma viagem ainda.</div>',
+    registros: () => n.ds.length ? `<div class="tabela-wrap"><table><thead><tr><th>#</th><th>DATA</th><th>CATEGORIA</th><th>VALOR</th><th>STATUS</th><th>VIAGEM</th><th>COMPROVANTE</th></tr></thead><tbody>${n.ds.slice().sort((a, b) => b.id - a.id).slice(0, 200).map(d => `<tr class="ficha-reg" data-ficha-reg="${d.id}"><td>#${d.id}</td><td class="mini">${fmtData(d.data)}</td><td>${esc(d.categoria)}</td><td>${fmtBRL(d.valor)}${d.desconto ? `<div class="mini g-verm">desconto ${fmtBRL(d.desconto)}</div>` : ''}</td><td><span class="tag ${d.status}">${{ aprovado: 'Aprovado', rejeitado: 'Rejeitado', aguardando: 'Aguardando' }[d.status] || esc(d.status)}</span></td><td class="mini">${d.viagemId ? '#' + d.viagemId : '—'}</td><td class="mini">${d.fotos > 0 ? d.fotos + ' anexo(s)' : '<span class="g-verm">sem</span>'}</td></tr>`).join('')}</tbody></table></div>` : '<div class="card vazio">Nenhum registro ainda.</div>',
+    orcamentos: () => n.sols.length ? `<div class="tabela-wrap"><table><thead><tr><th>DATA</th><th>TIPO</th><th>VALOR</th><th>STATUS</th><th>VIAGEM</th></tr></thead><tbody>${n.sols.map(x => `<tr><td class="mini">${data(x.criadoEm)}</td><td>${esc(x.tipo || '')}${x.urgente ? ' <strong class="g-verm">urgente</strong>' : ''}</td><td>${fmtBRL(x.valorLiberado || x.valor)}</td><td>${esc({ pendente: 'Aguardando', liberado: 'Liberado', aprovado: 'Liberado', negado: 'Negado', recusado: 'Negado' }[x.status] || x.status || '')}</td><td class="mini">${x.viagemId ? '#' + x.viagemId : '—'}</td></tr>`).join('')}</tbody></table></div>` : '<div class="card vazio">Nenhum pedido de orçamento.</div>',
+    cadastro: () => `<div class="ficha-dados">
+      ${[['Nome', u.nome], ['CPF (login)', fmtCpf(u.cpf) || '—'], ['Telefone', u.telefone || '—'], ['Base', u.baseCidade || '—'], ['Contato de emergência', [u.emergenciaNome, u.emergenciaTelefone].filter(Boolean).join(' · ') || '—'],
+         ['Situação', sit[0]], ['Login', loginExibicao(u)], ['Cadastrado em', data(u.criadoEm) + (u.criadoPor ? ' por ' + u.criadoPor : '')],
+         ['Senha criada em', u.semLogin ? '—' : data(u.aprovadoEm)], ['Último acesso', data(u.ultimoAcesso) + (u.ultimoAparelho ? ' · ' + u.ultimoAparelho : '')], ['Senha alterada em', data(u.senhaAlteradaEm)], ['Código interno', u.id]]
+        .map(([r, val]) => `<div><span>${r}</span><strong>${esc(String(val))}</strong></div>`).join('')}
+      </div>
+      <div style="margin-top:12px">${linksContato(u)}</div>
+      <p class="mini" style="margin-top:12px">A senha não aparece para ninguém: o Firebase guarda só uma versão criptografada.</p>`
+  };
+  const mostrar = k => { corpo.innerHTML = ABAS[k](); ov.querySelectorAll('[data-aba-f]').forEach(b => b.classList.toggle('ativo', b.dataset.abaF === k)); };
+  ov.addEventListener('click', e => {
+    if(e.target === ov || e.target.closest('[data-fechar]')){ ov.remove(); return; }
+    const a = e.target.closest('[data-aba-f]'); if(a){ mostrar(a.dataset.abaF); return; }
+    const r = e.target.closest('[data-ficha-reg]'); if(r && typeof abrirDetalhe === 'function'){ abrirDetalhe(+r.dataset.fichaReg); return; }
+    if(e.target.closest('[data-f-editar]')){ ov.remove(); abrirFormMotorista(u); return; }
+    if(e.target.closest('[data-f-revogar]')){ ov.remove(); revogarAcessoMotorista(u); return; }
+    if(e.target.closest('[data-f-excluir]')){ ov.remove(); excluirMotorista(u); }
+  });
+  document.body.appendChild(ov);
+  mostrar('resumo');
+}
+function exportarMotoristasCSV(){
+  if(!ehAdmin()) return;
+  const q = t => '"' + String(t ?? '').replace(/"/g, '""') + '"';
+  const data = t => t ? new Date(t).toLocaleString('pt-BR') : '';
+  const linhas = [['Nome', 'CPF', 'Telefone', 'Base', 'Situação', 'Em rota', 'Último acesso', 'Viagens', 'Km rodados', 'Aprovado (R$)', 'Aguardando (R$)', 'Rejeitado (R$)', 'Descontos (R$)', 'Ocorrências'].map(q).join(';')];
+  USUARIOS.filter(u => u.perfil === 'motorista').sort((a, b) => a.nome.localeCompare(b.nome)).forEach(u => {
+    const n = numerosMotorista(u), num = x => x.toFixed(2).replace('.', ',');
+    linhas.push([u.nome, fmtCpf(u.cpf), u.telefone, u.baseCidade, !u.ativo ? 'Desativado' : u.semLogin ? 'Ainda sem senha' : 'Com acesso', viagemDoMotorista(u.id) ? 'Sim' : 'Não',
+      data(u.ultimoAcesso), n.vs.length, n.km, num(n.totAprov), num(n.totAgu), num(n.totRej), num(n.descontos), n.ocorrencias].map(q).join(';'));
+  });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob(['﻿' + linhas.join('\r\n')], { type: 'text/csv;charset=utf-8' }));
+  a.download = 'rofe_motoristas_' + hojeIso() + '.csv';
+  a.click();
+  auditar('Exportou a planilha de motoristas', (linhas.length - 1) + ' motorista(s)');
+}
 /* ===== Carga inicial dos motoristas da Rofe (só o dono, uma vez) =====
    A lista (nome + CPF) vai CRIPTOGRAFADA (AES-256) no código: no GitHub ninguém consegue ler.
    O gestor digita o código de carga, a lista é aberta só no navegador dele e gravada no Firestore,
@@ -4666,7 +4825,8 @@ function abrirFormMotorista(u){
     const nome = nomeProprio(ov.querySelector('#fm-nome').value), cpf = cpfDig(ov.querySelector('#fm-cpf').value);
     const tel = ov.querySelector('#fm-tel').value.trim(), base = ov.querySelector('#fm-base').value;
     if(nome.split(' ').length < 2) return erro('Informe o nome completo.');
-    if(!cpfValido(cpf)) return erro('CPF inválido. Confira os 11 números.');
+    if(!cpf11(cpf)) return erro('Digite o CPF com 11 números.');
+    if(!cpfValido(cpf) && !confirm('O CPF ' + fmtCpf(cpf) + ' não passa na conferência dos dígitos (pode ser de teste ou ter erro de digitação).\n\nCadastrar mesmo assim?')) return;
     const outro = motoristaDoCpf(cpf);
     if(outro && (!editar || outro.id !== u.id)) return erro('Este CPF já é de ' + outro.nome + '.');
     const btn = ov.querySelector('button[type=submit]'); btn.disabled = true;
@@ -4698,7 +4858,7 @@ async function revogarAcessoMotorista(u, novos, jaConfirmado){
   if(!u || !ehDono()) return;
   if(!jaConfirmado && !confirm(`Excluir o acesso de ${u.nome}?\n\nA senha atual deixa de funcionar. O histórico continua. Ele faz o "Primeiro acesso" de novo com o CPF e cria uma senha nova.`)) return;
   const d = { nome: u.nome, cpf: cpfDig(u.cpf), telefone: u.telefone || '', baseCidade: u.baseCidade || '', ...(novos || {}) };
-  if(!cpfValido(d.cpf)){ mostrarMensagem('Este motorista não tem CPF válido. Use Editar para informar o CPF antes.', true); return; }
+  if(!cpf11(d.cpf)){ mostrarMensagem('Este motorista não tem CPF com 11 números. Use Editar para informar o CPF antes.', true); return; }
   try {
     const cpfAntigo = cpfDig(u.cpf);
     const ops = [];
@@ -4708,7 +4868,7 @@ async function revogarAcessoMotorista(u, novos, jaConfirmado){
       telefone: d.telefone, baseCidade: d.baseCidade, origem: 'acesso-revogado', ...(u.id !== idPre ? { idApp: u.id } : {}),
       ...(u.emergenciaNome ? { emergenciaNome: u.emergenciaNome } : {}), ...(u.emergenciaTelefone ? { emergenciaTelefone: u.emergenciaTelefone } : {}) }) });
     await RofeDB.lote(ops);
-    if(cpfValido(cpfAntigo)) await window.RofeAuth.liberarNovoAcesso(cpfAntigo);
+    if(cpf11(cpfAntigo)) await window.RofeAuth.liberarNovoAcesso(cpfAntigo);
     if(d.cpf !== cpfAntigo) await window.RofeAuth.liberarNovoAcesso(d.cpf);
     u.semLogin = true; u.loginCpf = false; u.uid = idPre;
     if(!jaConfirmado){ auditar('Excluiu o acesso do motorista', u.nome + ' · CPF ' + fmtCpf(d.cpf)); mostrarMensagem('Acesso excluído. ' + u.nome.split(' ')[0] + ' já pode fazer o Primeiro acesso de novo.'); irPara('motoristas'); }
@@ -4721,7 +4881,7 @@ async function excluirMotorista(u){
   if(!confirm(`Excluir ${u.nome} da lista de motoristas?\n\nEle perde o acesso e não aparece mais para novas viagens. As viagens e registros antigos continuam no histórico.`)) return;
   try {
     await RofeDB.upd('usuarios', u.uid, { excluido: true, ativo: false, excluidoEm: Date.now(), excluidoPor: usuarioAtual.nome });
-    if(cpfValido(u.cpf)) await window.RofeAuth.liberarNovoAcesso(u.cpf).catch(() => {});
+    if(cpf11(u.cpf)) await window.RofeAuth.liberarNovoAcesso(u.cpf).catch(() => {});
     const i = USUARIOS.indexOf(u); if(i >= 0) USUARIOS.splice(i, 1);
     auditar('Excluiu motorista', u.nome + (u.cpf ? ' · CPF ' + fmtCpf(u.cpf) : ''));
     mostrarMensagem(u.nome + ' excluído.');
