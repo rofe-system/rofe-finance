@@ -978,6 +978,21 @@ tr.pisca-novo td{animation:novo-flash 2.8s ease-out both!important}
 .zerar-item b{min-width:28px;text-align:right;font-variant-numeric:tabular-nums}
 .zerar-item.zerar-real{border-color:#E0A800;background:#FFF8E6}
 [data-tema="escuro"] .zerar-item.zerar-real{background:#2A2614}
+
+.troca-senha{margin-top:18px;border:1px solid var(--cinza-borda);border-radius:14px;padding:10px 14px}
+.troca-senha summary{cursor:pointer;font-weight:600;display:flex;align-items:center;gap:8px;color:var(--azul-700);list-style:none}
+.troca-senha summary::-webkit-details-marker{display:none}
+.troca-senha summary .ico{width:18px;height:18px}
+.troca-senha[open] summary{margin-bottom:12px}
+.acessos-aviso{display:flex;gap:10px;align-items:flex-start;background:var(--azul-claro);color:var(--azul-900);border-radius:14px;padding:12px 14px;margin:0 0 14px;font-size:13.5px}
+.acessos-aviso .ico{width:18px;height:18px;flex:none;margin-top:2px}
+.tabela-acessos td{vertical-align:top}
+.tabela-acessos{min-width:1180px}
+.tabela-acessos td:nth-child(1){min-width:150px}
+.tabela-acessos td:nth-child(3){min-width:200px;overflow-wrap:anywhere}
+.tabela-acessos .btn{white-space:nowrap;display:inline-flex;align-items:center;gap:5px}
+.tabela-acessos .btn .ico{width:14px;height:14px}
+[data-tema="escuro"] .acessos-aviso{background:#14233B;color:#CFE0F6}
 </style>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
@@ -1694,6 +1709,12 @@ window.rofeAbrirSessao = async function(uid, email, perfilDoc){
     USUARIOS.push(u);
   }
   u.uid = uid;
+  /* último acesso (aparece para o gestor em Central do gestor → Acessos e logins) */
+  setTimeout(() => {
+    const ua = navigator.userAgent || '';
+    const aparelho = /iPhone|iPad/.test(ua) ? 'iPhone/iPad' : /Android/.test(ua) ? 'Celular Android' : 'Computador';
+    try { RofeDB.upd('usuarios', uid, { ultimoAcesso: Date.now(), ultimoAparelho: aparelho }).catch(() => {}); } catch(e){}
+  }, 1500);
   if(window.RofeAuth && window.RofeAuth.ehLoginCpf && window.RofeAuth.ehLoginCpf(email)){ u.usuario = 'CPF ' + fmtCpf(perfilDoc.cpf || ''); u.loginCpf = true; }
   else if(window.RofeAuth && window.RofeAuth.ehLoginTelefone(email)){ u.usuario = perfilDoc.telefone || u.usuario; u.loginPorTelefone = true; }
   else u.email = u.email || email;
@@ -3793,7 +3814,7 @@ function imprimirFechamento(m){
 
 /* ---------- Tela ---------- */
 const ABAS_GESTOR = [['pendencias', 'Pendências', 'alert'], ['dinheiro', 'Dinheiro na rua', 'wallet'], ['custos', 'Custos', 'chart'], ['vistoria', 'Vistoria', 'shield'],
-  ['movimentos', 'Movimentações', 'clock'], ['ranking', 'Ranking', 'bars'], ['fechamento', 'Fechamento do mês', 'check']];
+  ['movimentos', 'Movimentações', 'clock'], ['ranking', 'Ranking', 'bars'], ['fechamento', 'Fechamento do mês', 'check'], ['acessos', 'Acessos e logins', 'lock']];
 TELAS_ADMIN.gestor = function(c){
   if(!ehDono()){ irPara('inicio'); return; }
   if(!mesGestor) mesGestor = hojeIso().slice(0, 7);
@@ -3813,7 +3834,7 @@ TELAS_ADMIN.gestor = function(c){
   c.querySelector('#g-mes').addEventListener('change', e => { mesGestor = e.target.value; irPara('gestor'); });
   const corpo = c.querySelector('#g-corpo');
   ({ pendencias: () => abaPendencias(corpo, pend), dinheiro: () => abaDinheiro(corpo), custos: () => abaCustos(corpo), vistoria: () => abaVistoria(corpo, vist),
-     movimentos: () => abaMovimentos(corpo), ranking: () => abaRanking(corpo), fechamento: () => abaFechamento(corpo) }[abaGestor] || (() => abaPendencias(corpo, pend)))();
+     movimentos: () => abaMovimentos(corpo), ranking: () => abaRanking(corpo), fechamento: () => abaFechamento(corpo), acessos: () => abaAcessos(corpo) }[abaGestor] || (() => abaPendencias(corpo, pend)))();
 };
 /* ===== Zerar dados de teste (só o dono) ===== */
 async function abrirZerarDados(){
@@ -3878,6 +3899,80 @@ async function abrirZerarDados(){
       btn.disabled = false; caixa.querySelectorAll('input').forEach(i => i.disabled = false);
     }
   });
+}
+/* ===== Acessos e logins (só o dono): quem entra, com qual login, quando entrou, quando trocou a senha/PIN ===== */
+let filtroAcessos = { perfil: '', q: '' };
+async function abaAcessos(el){
+  el.innerHTML = '<div class="card vazio">Carregando os acessos…</div>';
+  let docs;
+  try { docs = await RofeDB.listar('usuarios'); }
+  catch(err){ el.innerHTML = `<div class="card vazio">${esc(window.RofeAuth.traduzirErro(err, 'Não foi possível carregar.'))}</div>`; return; }
+  if(rotaAtual !== 'gestor' || abaGestor !== 'acessos') return;
+  const ROT = { admin: 'Administrador', operador: 'Operador', motorista: 'Motorista' };
+  const loginDe = d => d.perfil === 'motorista'
+    ? (d.semLogin ? '—' : /^cpf\d{11}/.test(String(d.login || '')) || d.loginCpf ? 'CPF ' + fmtCpf(d.cpf) : /@motorista\./.test(String(d.login || '')) ? 'Telefone ' + (d.telefone || String(d.login).split('@')[0]) : (d.login || d.email || '—'))
+    : (d.login || d.email || '—');
+  const situacao = d => d.excluido ? ['Excluído', 'rejeitado'] : d.cadastroStatus === 'pendente' ? ['Aguardando aprovação', 'aguardando'] : d.cadastroStatus === 'recusado' ? ['Recusado', 'rejeitado']
+    : d.cadastroStatus === 'substituido' ? [d.loginRevogado ? 'Acesso excluído' : 'Substituído', 'rejeitado'] : d.semLogin ? ['Sem acesso ainda', 'aguardando'] : d.ativo === false ? ['Desativado', 'rejeitado'] : ['Ativo', 'aprovado'];
+  const data = t => t ? `${fmtData(new Date(t).toISOString().slice(0, 10))} ${new Date(t).toTimeString().slice(0, 5)}` : '—';
+  const pessoas = docs.map(d => ({ ...d, uid: d._id })).sort((a, b) => (a.perfil === b.perfil ? 0 : a.perfil === 'admin' ? -1 : b.perfil === 'admin' ? 1 : a.perfil === 'operador' ? -1 : 1) || String(a.nome || '').localeCompare(String(b.nome || '')));
+  const desenhar = () => {
+    const q = norm(filtroAcessos.q), qd = filtroAcessos.q.replace(/\D/g, '');
+    const lista = pessoas.filter(d => (!filtroAcessos.perfil || d.perfil === filtroAcessos.perfil) && (!q || norm(d.nome || '').includes(q) || norm(loginDe(d)).includes(q) || (qd.length >= 3 && cpfDig(d.cpf).includes(qd))));
+    const n = pf => pessoas.filter(d => d.perfil === pf && !d.excluido && !['substituido', 'recusado'].includes(d.cadastroStatus)).length;
+    const nunca = pessoas.filter(d => !d.semLogin && !d.excluido && d.ativo !== false && !d.ultimoAcesso).length;
+    el.innerHTML = `
+      <div class="cards">
+        <div class="card azul"><div class="rotulo">Administradores</div><div class="valor">${n('admin')}</div></div>
+        <div class="card azul"><div class="rotulo">Operadores</div><div class="valor">${n('operador')}</div></div>
+        <div class="card verde"><div class="rotulo">Motoristas</div><div class="valor">${n('motorista')}</div></div>
+        <div class="card amarelo"><div class="rotulo">Com acesso e sem registro de entrada</div><div class="valor">${nunca}</div></div>
+      </div>
+      <div class="acessos-aviso">${icon('lock')}<span><strong>Senhas e PINs não aparecem para ninguém, nem para o gestor:</strong> o Firebase guarda só uma versão criptografada. Para quem esqueceu: motorista → <strong>Excluir acesso</strong> e ele refaz o Primeiro acesso; equipe → <strong>Enviar link de nova senha</strong> para o e-mail da pessoa.</span></div>
+      <div class="painel-bloco">
+        <div class="filtros" style="margin:0 0 12px">
+          <select id="ac-perfil"><option value="">Todos os perfis</option>${Object.entries(ROT).map(([k, r]) => `<option value="${k}" ${filtroAcessos.perfil === k ? 'selected' : ''}>${r}</option>`).join('')}</select>
+          <input id="ac-busca" type="search" placeholder="Buscar por nome, e-mail ou CPF…" value="${esc(filtroAcessos.q)}" style="flex:1;min-width:200px">
+        </div>
+        <div class="tabela-wrap"><table class="tabela-acessos"><thead><tr><th>NOME</th><th>PERFIL</th><th>LOGIN</th><th>SITUAÇÃO</th><th>CRIADO</th><th>APROVADO POR</th><th>ÚLTIMO ACESSO</th><th>SENHA/PIN ALTERADO</th><th>AÇÕES</th></tr></thead>
+        <tbody>${lista.map(d => { const [st, cls] = situacao(d); const eu = d.uid === usuarioAtual.uid; return `<tr>
+          <td><strong>${esc(d.nome || '—')}</strong>${eu ? ' <span class="mini">(você)</span>' : ''}${d.telefone ? `<div class="mini">${esc(d.telefone)}</div>` : ''}</td>
+          <td>${ROT[d.perfil] || esc(d.perfil || '—')}</td>
+          <td class="mini">${esc(loginDe(d))}</td>
+          <td><span class="tag ${cls}">${st}</span></td>
+          <td class="mini">${data(d.criadoEm)}${d.origem ? `<div>${esc({ autocadastro: 'SOU MOTORISTA', importacao: 'lista importada', manual: 'adicionado', 'acesso-revogado': 'acesso refeito' }[d.origem] || d.origem)}</div>` : ''}</td>
+          <td class="mini">${d.aprovadoPor ? esc(d.aprovadoPor) + '<div>' + data(d.aprovadoEm) + '</div>' : '—'}</td>
+          <td class="mini">${data(d.ultimoAcesso)}${d.ultimoAparelho ? `<div>${esc(d.ultimoAparelho)}</div>` : ''}</td>
+          <td class="mini">${data(d.senhaAlteradaEm)}</td>
+          <td>${eu ? '' : d.perfil === 'motorista' && !d.semLogin && !d.excluido && !['substituido', 'recusado'].includes(d.cadastroStatus) && d.cpf
+              ? `<button type="button" class="btn btn-pequeno btn-contorno" data-ac-revogar="${esc(d.uid)}">${icon('lock')}<span>Excluir acesso</span></button>`
+              : d.perfil !== 'motorista' && (d.login || d.email) && d.ativo !== false ? `<button type="button" class="btn btn-pequeno btn-contorno" data-ac-link="${esc(d.uid)}">${icon('mail')}<span>Enviar link de nova senha</span></button>` : ''}</td>
+        </tr>`; }).join('') || '<tr><td colspan="9" class="mini">Ninguém encontrado.</td></tr>'}</tbody></table></div>
+      </div>`;
+    el.querySelector('#ac-perfil').addEventListener('change', e => { filtroAcessos.perfil = e.target.value; desenhar(); });
+    const busca = el.querySelector('#ac-busca');
+    busca.addEventListener('input', e => { filtroAcessos.q = e.target.value; const pos = busca.selectionStart; desenhar(); const b2 = el.querySelector('#ac-busca'); b2.focus(); b2.setSelectionRange(pos, pos); });
+  };
+  desenhar();
+  el.onclick = async e => {
+    const rv = e.target.closest('[data-ac-revogar]');
+    if(rv){
+      const d = pessoas.find(x => x.uid === rv.dataset.acRevogar);
+      const u = USUARIOS.find(x => x.uid === d.uid) || USUARIOS.find(x => x.id === (d.idApp || d.uid));
+      if(u){ await revogarAcessoMotorista(u); if(rotaAtual === 'gestor') irPara('gestor'); }
+      return;
+    }
+    const lk = e.target.closest('[data-ac-link]');
+    if(lk){
+      const d = pessoas.find(x => x.uid === lk.dataset.acLink);
+      const email = d.login || d.email;
+      if(!confirm(`Enviar para ${email} um link para ${d.nome} criar uma senha nova?`)) return;
+      lk.disabled = true;
+      try { await window.RofeAuth.redefinirSenha(email); auditar('Enviou link de nova senha', d.nome + ' · ' + email); mostrarMensagem('Link enviado para ' + email + '. Peça para conferir também o spam.'); }
+      catch(err){ mostrarMensagem(window.RofeAuth.traduzirErro(err, 'Não foi possível enviar o link.'), true); }
+      finally { lk.disabled = false; }
+    }
+  };
 }
 function abaPendencias(el, pend){
   const n = nv => pend.filter(p => p.nivel === nv).reduce((s, p) => s + p.lista.length, 0);
@@ -4764,7 +4859,22 @@ function abrirPerfil(primeiroAcesso){
         ${primeiroAcesso ? '<button type="button" class="btn btn-contorno btn-pequeno" data-pular>Pular por enquanto</button>' : ''}
         <button type="submit" class="btn btn-primario btn-pequeno">Salvar</button>
       </div>
-    </form></div>`;
+    </form>
+    ${primeiroAcesso ? '' : (() => { const pin = u.perfil === 'motorista'; const nome = pin ? 'PIN' : 'senha'; return `
+    <details class="troca-senha" id="troca-senha">
+      <summary>${icon('lock')}<span>Alterar ${pin ? 'meu PIN' : 'minha senha'}</span></summary>
+      <form id="form-senha" novalidate>
+        <div class="erro oculto" id="ts-erro"></div>
+        <div class="campo"><label for="ts-atual">${pin ? 'PIN atual' : 'Senha atual'}</label><input id="ts-atual" type="password" autocomplete="current-password" ${pin ? 'inputmode="numeric" maxlength="6"' : ''}></div>
+        <div class="pin-par">
+          <div class="campo"><label for="ts-nova">${pin ? 'Novo PIN' : 'Nova senha'}</label><input id="ts-nova" type="password" autocomplete="new-password" ${pin ? 'inputmode="numeric" maxlength="6" placeholder="6 números"' : 'placeholder="mínimo 8 caracteres"'}></div>
+          <div class="campo"><label for="ts-nova2">Repita ${pin ? 'o novo PIN' : 'a nova senha'}</label><input id="ts-nova2" type="password" autocomplete="new-password" ${pin ? 'inputmode="numeric" maxlength="6"' : ''}></div>
+        </div>
+        <p class="mini" style="margin:8px 0 0">${pin ? 'Use 6 números fáceis de lembrar para você, mas evite datas e números repetidos.' : 'Use pelo menos 8 caracteres, com letras e números.'} Ninguém da Rofe consegue ver a sua ${nome}.</p>
+        <div class="rodape-editor"><button type="submit" class="btn btn-primario btn-pequeno">Alterar ${nome}</button></div>
+      </form>
+    </details>`; })()}
+  </div>`;
 
   const previa = () => {
     ov.querySelector('[data-previa-foto]').innerHTML = novaFoto ? `<img src="${novaFoto}" alt="Foto de perfil">` : iniciais(u.nome);
@@ -4779,6 +4889,37 @@ function abrirPerfil(primeiroAcesso){
     marcarTema();
   }));
   ov.querySelector('[data-fechar]')?.addEventListener('click', () => { aplicarTema(u.tema || 'claro'); ov.remove(); });
+  ov.querySelector('#form-senha')?.addEventListener('submit', async e => {
+    e.preventDefault();
+    const pin = u.perfil === 'motorista';
+    const at = ov.querySelector('#ts-atual').value, n1 = ov.querySelector('#ts-nova').value, n2 = ov.querySelector('#ts-nova2').value;
+    const erro = m => { const el = ov.querySelector('#ts-erro'); el.textContent = m; el.classList.remove('oculto'); };
+    ov.querySelector('#ts-erro').classList.add('oculto');
+    if(!at) return erro(pin ? 'Digite o PIN atual.' : 'Digite a senha atual.');
+    if(pin){
+      if(!/^\d{6}$/.test(n1)) return erro('O novo PIN precisa ter 6 números.');
+      if(/^(\d)\1{5}$/.test(n1) || '0123456789'.includes(n1) || '9876543210'.includes(n1)) return erro('PIN muito fácil. Evite números repetidos ou em sequência.');
+    } else {
+      if(n1.length < 8) return erro('A nova senha precisa ter pelo menos 8 caracteres.');
+      if(!/[a-zA-Z]/.test(n1) || !/\d/.test(n1)) return erro('Use letras e números na nova senha.');
+    }
+    if(n1 !== n2) return erro(pin ? 'Os PINs novos não conferem.' : 'As senhas novas não conferem.');
+    if(n1 === at) return erro(pin ? 'O novo PIN é igual ao atual.' : 'A nova senha é igual à atual.');
+    const btn = ov.querySelector('#form-senha button[type=submit]'); btn.disabled = true;
+    try {
+      await window.RofeAuth.trocarSenha(at, n1);
+      gravar(RofeDB.upd('usuarios', u.uid, { senhaAlteradaEm: Date.now() }));
+      auditar(pin ? 'Alterou o próprio PIN' : 'Alterou a própria senha', u.nome);
+      ov.querySelector('#form-senha').reset(); ov.querySelector('#troca-senha').open = false;
+      mostrarMensagem(pin ? 'PIN alterado. Use o novo PIN no próximo acesso.' : 'Senha alterada.');
+    } catch(err){
+      const c = err && err.code || '';
+      erro(['auth/wrong-password', 'auth/invalid-credential', 'auth/invalid-login-credentials'].includes(c) ? (pin ? 'PIN atual incorreto.' : 'Senha atual incorreta.')
+        : c === 'auth/too-many-requests' ? 'Muitas tentativas. Aguarde alguns minutos e tente de novo.'
+        : c === 'auth/network-request-failed' ? 'Sem internet. Para trocar ' + (pin ? 'o PIN' : 'a senha') + ' é preciso estar conectado.'
+        : window.RofeAuth.traduzirErro(err, 'Não foi possível alterar.'));
+    } finally { btn.disabled = false; }
+  });
   ov.querySelector('[data-pular]')?.addEventListener('click', () => { aplicarTema(u.tema || 'claro'); ov.remove(); });
   ov.querySelector('[data-cam]').addEventListener('click', () => ov.querySelector('[data-input-cam]').click());
   ov.querySelector('[data-galeria]').addEventListener('click', () => ov.querySelector('[data-input-galeria]').click());
@@ -6623,7 +6764,7 @@ function exportarConferencia(res){
 </script>
 <script type="module">
 import { initializeApp, deleteApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
-import { getAuth, signInWithEmailAndPassword, createUserWithEmailAndPassword, signOut, onAuthStateChanged, sendPasswordResetEmail } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
+import { getAuth, signInWithEmailAndPassword, createUserWithEmailAndPassword, signOut, onAuthStateChanged, sendPasswordResetEmail, EmailAuthProvider, reauthenticateWithCredential, updatePassword } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
 import { initializeFirestore, getFirestore, persistentLocalCache, persistentMultipleTabManager, doc, getDoc, setDoc, updateDoc, addDoc, collection, query, where, getDocs, onSnapshot, runTransaction, writeBatch, arrayUnion, increment, orderBy, limit } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 
 const firebaseConfig = {
@@ -6811,6 +6952,13 @@ async function versaoAcesso(cpf){
   catch(e){ return 0; }
 }
 const emailDoCpf = (cpf, v) => 'cpf' + soDigitos(cpf) + (v ? '-v' + v : '') + DOMINIO_MOTORISTA;
+/* troca a própria senha/PIN: confirma a atual e grava a nova (o Firebase guarda só de forma criptografada) */
+window.RofeAuth.trocarSenha = async (atual, nova) => {
+  const u = auth.currentUser;
+  if(!u) throw Object.assign(new Error('sem sessão'), { code: 'auth/user-token-expired' });
+  await reauthenticateWithCredential(u, EmailAuthProvider.credential(u.email, atual));
+  await updatePassword(u, nova);
+};
 window.RofeAuth.emailDoTelefone = tel => normTel(tel) + DOMINIO_MOTORISTA;
 window.RofeAuth.ehLoginTelefone = email => String(email || '').endsWith(DOMINIO_MOTORISTA);
 window.RofeAuth.ehLoginCpf = email => /^cpf\d{11}/.test(String(email || ''));
